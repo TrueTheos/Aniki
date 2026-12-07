@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:views="clr-namespace:Aniki.Views;assembly=Aniki"
     xmlns:vm="clr-namespace:Aniki.ViewModels;assembly=Aniki"
+    xmlns:models="clr-namespace:Aniki.Models"
     xmlns:anime="clr-namespace:Aniki.Services.Anime"
     xmlns:misc="clr-namespace:Aniki.Misc"
     Title="Aniki - Anime Client"
@@ -22,7 +23,6 @@
     </Design.DataContext>
 
     <Window.Styles>
-        <!-- Sidebar navigation item -->
         <Style Selector="Button.MenuButton">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -107,7 +107,6 @@
             <Setter Property="Margin" Value="12,18,0,6" />
         </Style>
 
-        <!-- Back / forward arrows -->
         <Style Selector="Button.NavArrow">
             <Setter Property="Background" Value="#01000000" />
             <Setter Property="BorderThickness" Value="0" />
@@ -143,7 +142,6 @@
             <Setter Property="Opacity" Value="0.35" />
         </Style>
 
-        <!-- Not-logged-in placeholder -->
         <Style Selector="StackPanel.empty-state > TextBlock.title">
             <Setter Property="FontSize" Value="26" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -173,10 +171,8 @@
                     ZIndex="100"
                     PointerPressed="OnBeginDrag"/>
 
-            <!-- Sidebar -->
             <Grid x:Name="Sidebar" Grid.Column="0" Margin="12,38,8,16" RowDefinitions="Auto,*,Auto">
 
-                <!-- Brand -->
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="12,0,0,10">
                     <Image Source="avares://Aniki/Resources/icon.ico" Width="26" Height="26" VerticalAlignment="Center"/>
                     <TextBlock Text="Aniki"
@@ -236,7 +232,7 @@
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center"
                                     IsVisible="{Binding WatchViewModel.DownloadedViewModel.NewEpisodesCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                                    ToolTip.Tip="New episodes you haven't watched or downloaded">
+                                    ToolTip.Tip="Shows with a new episode since you last opened Aniki. Same count as the New episodes filter.">
                                 <TextBlock Text="{Binding WatchViewModel.DownloadedViewModel.NewEpisodesCount}"
                                            FontSize="11"
                                            FontWeight="Bold"
@@ -302,6 +298,59 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Spacing="2">
+                    <StackPanel IsVisible="{Binding WatchViewModel.DownloadedViewModel.ActiveDownloads.Count, Converter={StaticResource GreaterThanZeroConverter}}">
+                        <TextBlock Classes="section-label nav-section" Text="DOWNLOADS" />
+                        <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" Margin="12,0,4,6">
+                            <ItemsControl ItemsSource="{Binding WatchViewModel.DownloadedViewModel.ActiveDownloads}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="models:TorrentDownload">
+                                        <StackPanel Spacing="4" Margin="0,0,0,10" ToolTip.Tip="{Binding Name}">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource White}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <Button Grid.Column="1" Classes="ghost"
+                                                        Width="22" Height="22" Padding="0" CornerRadius="6"
+                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).WatchViewModel.DownloadedViewModel.TogglePauseDownloadCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="Pause or resume download"
+                                                        ToolTip.Tip="Pause / resume">
+                                                    <Panel>
+                                                        <PathIcon Data="M8 5v14l11-7z" Width="10" Height="10"
+                                                                  Foreground="{StaticResource TextSecondary}"
+                                                                  IsVisible="{Binding IsPaused}" />
+                                                        <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z" Width="10" Height="10"
+                                                                  Foreground="{StaticResource TextSecondary}"
+                                                                  IsVisible="{Binding !IsPaused}" />
+                                                    </Panel>
+                                                </Button>
+                                                <Button Grid.Column="2" Classes="ghost"
+                                                        Width="22" Height="22" Padding="0" CornerRadius="6"
+                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).WatchViewModel.DownloadedViewModel.CancelDownloadCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="Stop download"
+                                                        ToolTip.Tip="Stop download">
+                                                    <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                                              Width="9" Height="9"
+                                                              Foreground="{StaticResource TextSecondary}" />
+                                                </Button>
+                                            </Grid>
+                                            <ProgressBar Height="4" MinWidth="0"
+                                                         Minimum="0" Maximum="100" Value="{Binding Progress}"
+                                                         Background="{StaticResource Surface2}"
+                                                         Foreground="{StaticResource RedColor}" />
+                                            <TextBlock Text="{Binding Status}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextSecondary}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
                     <Border Height="1" Background="{StaticResource Border}" Margin="12,0,4,10" />
                     <Button Name="SettingsPageButton"
                             Classes="MenuButton"
@@ -324,7 +373,6 @@
                 </StackPanel>
             </Grid>
 
-            <!--  Content  -->
             <Border
                 x:Name="ContentHost"
                 Grid.Column="1"
@@ -338,7 +386,6 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!--  Loading indicator  -->
                     <Grid Grid.Row="0" IsVisible="{Binding IsLoading}">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                             <ProgressBar

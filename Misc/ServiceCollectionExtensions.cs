@@ -48,6 +48,5 @@ internal static class ServiceCollectionExtensions
         collection.AddSingleton<WatchAnimeViewModel>();
         collection.AddSingleton<AnimeBrowseViewModel>();
         collection.AddSingleton<DownloadedViewModel>();
-        collection.AddSingleton<OnlineViewModel>();
     }
 }

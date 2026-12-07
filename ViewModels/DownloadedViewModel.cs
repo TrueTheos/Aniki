@@ -1,3 +1,4 @@
+using Aniki.Services.Save;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -13,12 +14,9 @@ using CommunityToolkit.Mvvm.Messaging;
 
 namespace Aniki.ViewModels;
 
-// I really don't want to touch this. This is such a mess
-// Some day I will need to answer for my actions, 
-// but not today.
 internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
 {
-    private DownloadedEpisode? _lastPlayedEpisode;
+    private (int Id, int Episode)? _lastPlayed;
     
     private readonly HashSet<string> _pendingProcessPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _pendingRemovePaths = new(StringComparer.OrdinalIgnoreCase);
@@ -53,10 +51,32 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     private readonly IVideoPlayerService _videoPlayerService;
     private readonly AnilistService _anilistService;
     private readonly ITorrentDownloadService _torrentDownloads;
+    private readonly IAniDbScraperService _scraper;
 
     public ObservableCollection<TorrentDownload> ActiveDownloads => _torrentDownloads.Downloads;
 
-    public int NewEpisodesCount => AnimeGroups.Count(g => g.IsAiring && g.CanDownloadNext);
+    public int NewEpisodesCount => AnimeGroups.Count(g => g.HasNewEpisode);
+
+    public WatchFilter[] Filters { get; } =
+    [
+        new("All", _ => true),
+        new("New episodes", g => g.HasNewEpisode),
+        new("On disk", g => g.HasOnDisk),
+        new("Caught up", g => g.IsCaughtUp)
+    ];
+
+    [ObservableProperty] public partial WatchFilter? SelectedFilter { get; set; }
+
+    [ObservableProperty] public partial AnimeGroup? ExpandedGroup { get; set; }
+
+    partial void OnExpandedGroupChanged(AnimeGroup? oldValue, AnimeGroup? newValue)
+    {
+        if (oldValue != null) oldValue.IsExpanded = false;
+        if (newValue != null) newValue.IsExpanded = true;
+    }
+
+    [RelayCommand]
+    private void ToggleExpanded(AnimeGroup? group) => ExpandedGroup = ExpandedGroup == group ? null : group;
 
     private FileSystemWatcher? _fileWatcher;
     private System.Timers.Timer? _debounceTimer;
@@ -84,8 +104,10 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
 
     public DownloadedViewModel(IDiscordService discordService, IAnimeService animeService, ISaveService saveService,
         IAnimeNameParser animeNameParser, IVideoPlayerService videoPlayerService, AnilistService anilistService,
-        ITorrentDownloadService torrentDownloads)
+        ITorrentDownloadService torrentDownloads, IAniDbScraperService scraper)
     {
+        _scraper               = scraper;
+        SelectedFilter         = Filters[0];
         _discordService        = discordService;
         _animeService          = animeService;
         _saveService           = saveService;
@@ -120,7 +142,19 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
         ApplyFiltersAndSort();
     }
 
-    partial void OnSearchTextChanged(string value) => ApplyFiltersAndSort();
+    partial void OnSearchTextChanged(string value)
+    {
+        ClearStreamResults();
+        ApplyFiltersAndSort();
+    }
+
+    partial void OnSelectedFilterChanged(WatchFilter? value) => ApplyFiltersAndSort();
+
+    private void UpdateFilterCounts()
+    {
+        foreach (WatchFilter filter in Filters)
+            filter.Count = AnimeGroups.Count(filter.Matches);
+    }
 
     partial void OnSortByChanged(string value)
     {
@@ -131,7 +165,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     private void ApplyFiltersAndSort()
     {
         string search = SearchText?.Trim() ?? "";
-        IEnumerable<AnimeGroup> groups = AnimeGroups;
+        IEnumerable<AnimeGroup> groups = AnimeGroups.Where((SelectedFilter ?? Filters[0]).Matches);
         if (!string.IsNullOrEmpty(search))
             groups = groups.Where(g => g.Title.Contains(search, StringComparison.OrdinalIgnoreCase));
         groups = SortBy switch
@@ -145,13 +179,14 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
             "TotalAsc"     => groups.OrderByDescending(g => g.HasOnDisk).ThenBy(g => g.MaxEpisodes),
             _              => groups.OrderByDescending(g => g.HasOnDisk).ThenBy(g => g.Title)
         };
-        FilteredAnimeGroups = new ObservableCollection<AnimeGroup>(groups);
+        List<AnimeGroup> filtered = groups.ToList();
+        FilteredAnimeGroups = new ObservableCollection<AnimeGroup>(filtered.Concat(_streamResults.Except(filtered)));
+        if (ExpandedGroup is { } open && !FilteredAnimeGroups.Contains(open))
+            ExpandedGroup = open.HasId ? FilteredAnimeGroups.FirstOrDefault(g => g.MalId == open.MalId) : null;
+        UpdateFilterCounts();
         UpdateView();
     }
 
-    /// <summary>
-    /// Clears UI and scans disk for episodes
-    /// </summary>
     private async Task RefreshAsync()
     {
         await _loadLock.WaitAsync().ConfigureAwait(true);
@@ -197,6 +232,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
                 IsLoading               = true;
                 IsEpisodesViewVisible   = false;
                 IsNoEpisodesViewVisible = false;
+                ClearStreamResults();
                 foreach (AnimeGroup group in AnimeGroups)
                     group.Unsubscribe();
                 AnimeGroups.Clear();
@@ -436,6 +472,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
             }
 
             await LoadAiringInfoAsync(watchingList).ConfigureAwait(true);
+            await Dispatcher.UIThread.InvokeAsync(MarkNewSinceLastOpen);
         }
         finally
         {
@@ -463,6 +500,30 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
             }
         });
         return watchingList;
+    }
+
+    private const string RELEASED_FILE = "releasedEpisodes.json";
+    private readonly SaveEntity<Dictionary<int, int>> _releasedStore = new(SaveService.MainDirectory);
+    private Dictionary<int, int>? _releasedAtLastOpen;
+
+    private void MarkNewSinceLastOpen()
+    {
+        _releasedAtLastOpen ??= _releasedStore.Read(RELEASED_FILE) ?? [];
+        Dictionary<int, int> current = new(_releasedAtLastOpen);
+        foreach (AnimeGroup group in AnimeGroups.Where(g => g.HasId && g.ReleasedEpisodes > 0))
+        {
+            group.IsNewSinceLastOpen = _releasedAtLastOpen.TryGetValue(group.MalId, out int before) && group.ReleasedEpisodes > before;
+            current[group.MalId] = group.ReleasedEpisodes;
+        }
+
+        try
+        {
+            _releasedStore.Save(RELEASED_FILE, current);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Saving released episode counts failed: {ex.Message}");
+        }
     }
 
     private async Task LoadAiringInfoAsync(List<AnimeDetails> watchingList)
@@ -632,8 +693,10 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
         AnimeGroups.Insert(insertIndex, newGroup);
         newGroup.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(AnimeGroup.CanDownloadNext) or nameof(AnimeGroup.IsAiring))
-                OnPropertyChanged(nameof(NewEpisodesCount));
+            if (e.PropertyName is not (nameof(AnimeGroup.HasNewEpisode) or nameof(AnimeGroup.HasOnDisk) or nameof(AnimeGroup.IsCaughtUp)))
+                return;
+            OnPropertyChanged(nameof(NewEpisodesCount));
+            UpdateFilterCounts();
         };
     }
 
@@ -658,7 +721,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
 
     private void UpdateView()
     {
-        bool hasContent = AnimeGroups.Count > 0;
+        bool hasContent = AnimeGroups.Count > 0 || _streamResults.Count > 0;
         IsEpisodesViewVisible   = hasContent;
         IsNoEpisodesViewVisible = !hasContent;
     }
@@ -763,24 +826,25 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
         if (!AnimeService.IsLoggedIn) return;
         Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (_lastPlayedEpisode == null) return;
+            if (_lastPlayed is not { Id: > 0 } played) return;
             if (Avalonia.Application.Current!.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
                 desktop) return;
             AnimeDetails? animeData =
-                await _animeService.GetFieldsAsync(_lastPlayedEpisode.Id, fields: [AnimeField.Episodes, AnimeField.MyListStatus]).ConfigureAwait(true);
+                await _animeService.GetFieldsAsync(played.Id, fields: [AnimeField.Episodes, AnimeField.MyListStatus]).ConfigureAwait(true);
             if (animeData == null) return;
-            ConfirmEpisodeViewModel confirm = new(_lastPlayedEpisode.EpisodeNumber, animeData.NumEpisodes!.Value);
+            ConfirmEpisodeViewModel confirm = new(played.Episode, animeData.NumEpisodes!.Value);
             ConfirmEpisodeWindow dialog = new() { DataContext = confirm };
             bool result = await dialog.ShowDialog<bool>(desktop.MainWindow!).ConfigureAwait(true);
             if (result && confirm.EpisodeNumber > (animeData.UserStatus?.EpisodesWatched ?? 0))
-                _ = _animeService.SetEpisodesWatchedAsync(_lastPlayedEpisode.Id, confirm.EpisodeNumber);
+                _ = _animeService.SetEpisodesWatchedAsync(played.Id, confirm.EpisodeNumber);
         });
         _discordService.Reset();
     }
     
     [RelayCommand]
-    private void DeleteEpisode(DownloadedEpisode ep)
+    private void DeleteEpisode(DownloadedEpisode? ep)
     {
+        if (ep == null) return;
         try
         {
             if (OperatingSystem.IsWindows())
@@ -826,9 +890,15 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     private void ClearSearch() => SearchText = "";
     
     [RelayCommand]
-    private static async Task DownloadNextEpisode(AnimeGroup group)
+    private static Task DownloadNextEpisode(AnimeGroup group) =>
+        group.NextEpisodeToDownload is { } epNum ? FindTorrentAsync(group, epNum) : Task.CompletedTask;
+
+    [RelayCommand]
+    private static Task DownloadChip(EpisodeChip? chip) =>
+        chip is { CanDownload: true } ? FindTorrentAsync(chip.Group, chip.Number) : Task.CompletedTask;
+
+    private static async Task FindTorrentAsync(AnimeGroup group, int epNum)
     {
-        if (group.NextEpisodeToDownload is not { } epNum) return;
         MainViewModel mainVm = DependencyInjection.Instance.ServiceProvider!.GetRequiredService<MainViewModel>();
         await mainVm.GoToAnime(group.MalId).ConfigureAwait(true);
         
@@ -842,18 +912,24 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private static async Task OpenAnimeDetails(int malId)
     {
+        if (malId <= 0) return;
         MainViewModel vm = DependencyInjection.Instance.ServiceProvider!.GetRequiredService<MainViewModel>();
         await vm.GoToAnime(malId).ConfigureAwait(true);
     }
 
     [RelayCommand]
-    public void LaunchEpisode(DownloadedEpisode ep)
+    public void LaunchEpisode(DownloadedEpisode? ep)
     {
-        _lastPlayedEpisode = ep;
-        _discordService.SetPresenceEpisode(ep.AnimeTitle, ep.EpisodeNumber);
+        if (ep != null) Play(ep.FilePath, ep.AnimeTitle, ep.Id, ep.EpisodeNumber);
+    }
+
+    private void Play(string pathOrUrl, string title, int animeId, int episodeNumber)
+    {
+        _lastPlayed = (animeId, episodeNumber);
+        _discordService.SetPresenceEpisode(title, episodeNumber);
         try
         {
-            Process? process = _videoPlayerService.OpenVideo(ep.FilePath);
+            Process? process = _videoPlayerService.OpenVideo(pathOrUrl);
             if (process != null)
             {
                 process.EnableRaisingEvents =  true;

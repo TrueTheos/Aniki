@@ -5,76 +5,8 @@
     xmlns:vm="clr-namespace:Aniki.ViewModels;assembly=Aniki"
     xmlns:models="clr-namespace:Aniki.Models"
     xmlns:anime="clr-namespace:Aniki.Services.Anime"
-    xmlns:converters="clr-namespace:Aniki.Converters;assembly=Aniki"
     xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
     x:DataType="vm:DownloadedViewModel">
-
-    <UserControl.Resources>
-        <converters:BoolToColorConverter x:Key="BoolToColorConverter"/>
-        <converters:EqualToZeroConverter x:Key="EqualToZeroConverter"/>
-
-        <DataTemplate x:Key="DownloadedEpisodeRowTemplate" DataType="models:DownloadedEpisode">
-            <Border Classes="episode-row"
-                    Classes.watched="{Binding Watched}"
-                    Margin="0,2,0,2"
-                    DoubleTapped="OnDoubleTapEpisode">
-                <Grid ColumnDefinitions="8,*,Auto,Auto">
-
-                    <Rectangle Grid.Column="0" Classes="ep-stripe"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Stretch"
-                               Fill="{Binding Watched, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#DC143C:#4CAF50'}"/>
-
-                    <StackPanel Grid.Column="1" Margin="14,10,12,10" VerticalAlignment="Center" Spacing="3">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock FontSize="14" FontWeight="Bold"
-                                       Foreground="{StaticResource White}"
-                                       Text="{Binding EpisodeNumber, StringFormat='Ep {0}'}"/>
-                            <TextBlock FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondary}"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding Season, StringFormat='S{0}'}"/>
-
-                            <Border CornerRadius="4" Padding="6,2"
-                                    Background="#3A1414"
-                                    VerticalAlignment="Center"
-                                    IsVisible="{Binding Watched}">
-                                <TextBlock Text="WATCHED" FontSize="9" FontWeight="Bold" Foreground="#FF6B6B"/>
-                            </Border>
-                            <Border CornerRadius="4" Padding="6,2"
-                                    Background="#1A3A1F"
-                                    VerticalAlignment="Center"
-                                    IsVisible="{Binding IsUnwatched}">
-                                <TextBlock Text="READY" FontSize="9" FontWeight="Bold" Foreground="#8ED994" />
-                            </Border>
-                        </StackPanel>
-                        <TextBlock FontSize="10"
-                                   Foreground="{StaticResource TextMuted}"
-                                   Text="{Binding FilePath}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-
-                    <Button Grid.Column="2"
-                            Classes="ep-icon-btn ep-play"
-                            Margin="0,0,8,0"
-                            Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).LaunchEpisodeCommand}"
-                            CommandParameter="{Binding}"
-                            ToolTip.Tip="Watch">
-                        <Image Source="{SvgImage /Resources/Icons/play_icon.svg}" Width="20" Height="20"/>
-                    </Button>
-
-                    <Button Grid.Column="3"
-                            Classes="ep-icon-btn ep-delete"
-                            Margin="0,0,12,0"
-                            Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).DeleteEpisodeCommand}"
-                            CommandParameter="{Binding}"
-                            ToolTip.Tip="Delete file">
-                        <Image Source="{SvgImage /Resources/Icons/delete_icon.svg}" Width="16" Height="16"/>
-                    </Button>
-                </Grid>
-            </Border>
-        </DataTemplate>
-    </UserControl.Resources>
 
     <UserControl.Styles>
 
@@ -95,18 +27,196 @@
             <Setter Property="Background" Value="{StaticResource Background1}"/>
         </Style>
 
+        <Style Selector="Button.tile">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.tile /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.tile Border.poster">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Background" Value="{StaticResource Background0}"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.tile:pointerover Border.poster">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderHover}"/>
+        </Style>
+        <Style Selector="Button.tile.open Border.poster">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRed}"/>
+        </Style>
+        <Style Selector="Button.tile Border.scrim">
+            <Setter Property="Background" Value="#B8000000"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.tile:pointerover Border.scrim, Button.tile:focus-visible Border.scrim, Button.tile.busy Border.scrim">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.tile-icon">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="#40FFFFFF"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.tile Border.scrim Button">
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.tile-icon /template/ ContentPresenter">
+            <Setter Property="Background" Value="#40FFFFFF"/>
+        </Style>
+        <Style Selector="Button.tile-icon:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#70FFFFFF"/>
+        </Style>
+        <Style Selector="Button.tile-icon:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#90FFFFFF"/>
+        </Style>
+        <Style Selector="Button.tile-icon PathIcon">
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
         <Style Selector="Border.chip">
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="9,3"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+        <Style Selector="Border.chip TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
 
+        <Style Selector="ListBox.pills">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.pills ListBoxItem">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBox.pills ListBoxItem /template/ ContentPresenter">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="{StaticResource Surface2}"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.pills ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Surface3}"/>
+        </Style>
+        <Style Selector="ListBox.pills ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AccentRedSoft}"/>
+        </Style>
+        <Style Selector="ListBox.pills ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#44DC143C"/>
+        </Style>
+
+        <Style Selector="ListBox.episodes">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style Selector="ListBox.episodes ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="ListBox.episodes ListBoxItem /template/ ContentPresenter">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.episodes ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderHover}"/>
+        </Style>
+        <Style Selector="ListBox.episodes ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource White}"/>
+        </Style>
+        <Style Selector="ListBox.episodes ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource White}"/>
+        </Style>
+
+        <Style Selector="Border.ep">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{StaticResource Surface3}"/>
+        </Style>
+        <Style Selector="Border.ep TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource White}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.ep.watched">
+            <Setter Property="Background" Value="{StaticResource Surface2}"/>
+        </Style>
+        <Style Selector="Border.ep.watched TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+        </Style>
+        <Style Selector="Border.ep.disk">
+            <Setter Property="Background" Value="#1B3A22"/>
+        </Style>
+        <Style Selector="Border.ep.disk TextBlock">
+            <Setter Property="Foreground" Value="#8ED994"/>
+        </Style>
+        <Style Selector="Border.ep.unaired">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+
+        <Style Selector="Button.card-action">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.card-action TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
 
         <Style Selector="Button.success-action">
             <Setter Property="Background" Value="#1B3A22"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,7"/>
+        </Style>
+        <Style Selector="Button.success-action TextBlock">
+            <Setter Property="Foreground" Value="#8ED994"/>
         </Style>
         <Style Selector="Button.success-action /template/ ContentPresenter">
             <Setter Property="Background" Value="#1B3A22"/>
@@ -123,153 +233,12 @@
             <Setter Property="Background" Value="#143019"/>
         </Style>
 
-        <Style Selector="Border.episode-row">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="ClipToBounds" Value="True"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="{StaticResource Surface2}"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Border.episode-row.watched">
-            <Setter Property="Background" Value="#2C1F1F"/>
-        </Style>
-        <Style Selector="Border.episode-row:pointerover">
-            <Setter Property="Background" Value="{StaticResource Surface3}"/>
-        </Style>
-        <Style Selector="Border.episode-row.watched:pointerover">
-            <Setter Property="Background" Value="#3A2525"/>
-        </Style>
-
-        <Style Selector="Border.episode-row Rectangle.ep-stripe">
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Width" Duration="0:0:0.15"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
-            <Setter Property="Width" Value="4"/>
-            <Setter Property="Opacity" Value="0.85"/>
-        </Style>
-        <Style Selector="Border.episode-row:pointerover Rectangle.ep-stripe">
-            <Setter Property="Width" Value="6"/>
-            <Setter Property="Opacity" Value="1"/>
-        </Style>
-
-        <Style Selector="Button.ep-icon-btn">
-            <Setter Property="Width" Value="38"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="CornerRadius" Value="19"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="RenderTransform" Value="scale(1)"/>
-            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.ep-icon-btn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.1)"/>
-        </Style>
-        <Style Selector="Button.ep-icon-btn:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.94)"/>
-        </Style>
-
-        <Style Selector="Button.ep-play /template/ ContentPresenter">
-            <Setter Property="Background" Value="#2E7D4F"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.18"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.ep-play:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1F5C3A"/>
-        </Style>
-        <Style Selector="Button.ep-play:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#26332C"/>
-        </Style>
-
-        <Style Selector="Button.ep-delete /template/ ContentPresenter">
-            <Setter Property="Background" Value="#33232A"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.18"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.ep-delete:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AccentRed}"/>
-        </Style>
-        <Style Selector="Button.ep-delete:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AccentRedDark}"/>
-        </Style>
-
-        <Style Selector="Button.episodes-expand">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="4"/>
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.episodes-expand /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.episodes-expand:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#22FFFFFF"/>
-        </Style>
-        <Style Selector="Button.episodes-expand:disabled">
-            <Setter Property="Opacity" Value="0.35"/>
-            <Setter Property="Cursor" Value="Arrow"/>
-        </Style>
-        <Style Selector="Button.episodes-expand:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-        </Style>
-        <Style Selector="Button.episodes-expand PathIcon">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
-            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18"/>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.episodes-expand.collapsed PathIcon">
-            <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
-        </Style>
-        <Style Selector="Button.episodes-expand:pointerover PathIcon">
-            <Setter Property="Foreground" Value="{StaticResource White}"/>
-        </Style>
-        <Style Selector="Button.episodes-expand:disabled PathIcon">
-            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,Auto,*">
 
         <Border Grid.Row="0"
                 Background="Transparent"
-                BorderThickness="0,0,0,1"
-                BorderBrush="{StaticResource Border}"
                 Padding="0,10,0,10">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
 
@@ -277,27 +246,39 @@
                          x:Name="SearchTextBox"
                          Classes="search-box"
                          Text="{Binding SearchText}"
-                         Watermark="Search anime…"
+                         Watermark="Search your list, or press Enter to search streaming…"
                          VerticalAlignment="Center"
-                         Margin="0,0,10,0">
+                         Margin="0,0,10,0"
+                         KeyDown="OnSearchKeyDown">
                     <TextBox.InnerLeftContent>
                         <Button Classes="search-icon-btn"
-                                Click="OnSearchIconClick"
-                                ToolTip.Tip="Focus search">
+                                Command="{Binding SearchStreamingCommand}"
+                                AutomationProperties.Name="Search streaming"
+                                ToolTip.Tip="Search streaming">
                             <PathIcon Data="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
                                       Width="15" Height="15"
                                       Foreground="{StaticResource TextSecondary}"/>
                         </Button>
                     </TextBox.InnerLeftContent>
                     <TextBox.InnerRightContent>
-                        <Button Background="Transparent" BorderThickness="0" Padding="6,0"
-                                VerticalAlignment="Center"
-                                Command="{Binding ClearSearchCommand}"
-                                IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                                      Width="12" Height="12"
-                                      Foreground="{StaticResource TextSecondary}"/>
-                        </Button>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ProgressBar IsIndeterminate="True"
+                                         IsVisible="{Binding IsSearchingStream}"
+                                         Width="50" Height="3"
+                                         Margin="0,0,10,0"
+                                         VerticalAlignment="Center"
+                                         Background="Transparent"
+                                         Foreground="{StaticResource AccentRed}"/>
+                            <Button Background="Transparent" BorderThickness="0" Padding="6,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding ClearSearchCommand}"
+                                    ToolTip.Tip="Clear search"
+                                    IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                          Width="12" Height="12"
+                                          Foreground="{StaticResource TextSecondary}"/>
+                            </Button>
+                        </StackPanel>
                     </TextBox.InnerRightContent>
                 </TextBox>
 
@@ -374,41 +355,31 @@
             </Grid>
         </Border>
 
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding ActiveDownloads}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="models:TorrentDownload">
-                    <Border Classes="anime-card" Margin="0,8,0,0" Padding="12,8">
-                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto">
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Name}"
-                                       Foreground="{StaticResource White}" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Row="1" Grid.Column="0" Margin="0,6,12,0"
-                                         Minimum="0" Maximum="100" Value="{Binding Progress}"
-                                         Background="{StaticResource Background0}"
-                                         Foreground="{StaticResource RedColor}"/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,4,0,0" FontSize="12"
-                                       Foreground="{StaticResource White}" Text="{Binding Status}"/>
-                            <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Margin="0,0,8,0"
-                                    Classes="ep-icon-btn ep-play"
-                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).TogglePauseDownloadCommand}"
-                                    CommandParameter="{Binding}"
-                                    ToolTip.Tip="Pause / resume">
-                                <Panel>
-                                    <Image Source="{SvgImage /Resources/Icons/play_icon.svg}" Width="20" Height="20" IsVisible="{Binding IsPaused}"/>
-                                    <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z" Width="16" Height="16" Foreground="White" IsVisible="{Binding !IsPaused}"/>
-                                </Panel>
-                            </Button>
-                            <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
-                                    Classes="ep-icon-btn ep-delete"
-                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).CancelDownloadCommand}"
-                                    CommandParameter="{Binding}"
-                                    ToolTip.Tip="Stop download">
-                                <Image Source="{SvgImage /Resources/Icons/delete_icon.svg}" Width="16" Height="16"/>
-                            </Button>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Border Grid.Row="1"
+                BorderThickness="0,0,0,1"
+                BorderBrush="{StaticResource Border}"
+                Padding="0,0,0,10">
+            <ListBox Classes="pills"
+                     ItemsSource="{Binding Filters}"
+                     SelectedItem="{Binding SelectedFilter}"
+                     SelectionMode="AlwaysSelected">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="models:WatchFilter">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource White}"/>
+                            <TextBlock Text="{Binding Count}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
 
         <Grid Grid.Row="2">
 
@@ -421,20 +392,18 @@
                            Text="{Binding ProcessingProgress}"/>
             </StackPanel>
 
-            <ScrollViewer IsVisible="{Binding IsEpisodesViewVisible}" VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding FilteredAnimeGroups}" Margin="0,8,0,16">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsEpisodesViewVisible}">
+
+                <ContentControl Grid.Row="0" Margin="0,8,0,0"
+                                Content="{Binding ExpandedGroup}"
+                                IsVisible="{Binding ExpandedGroup, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ContentControl.ContentTemplate>
                         <DataTemplate DataType="models:AnimeGroup">
 
-                            <Border Classes="anime-card" Margin="0,0,0,12" ClipToBounds="True" DoubleTapped="OnDoubleTapAnime" Cursor="Hand" PointerEntered="OnCardPointerEntered">
+                            <Border Classes="anime-card" Margin="0,0,0,12" ClipToBounds="True" Cursor="Hand" PointerEntered="OnCardPointerEntered">
                                 <StackPanel>
 
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" Tapped="OnCardTapped">
 
                                         <Border Grid.Column="0"
                                                 Width="90" Height="126"
@@ -443,7 +412,7 @@
                                             <Image asyncImageLoader:ImageLoader.Source="{Binding ThumbnailUrl}"
                                                    Stretch="UniformToFill"/>
                                         </Border>
-                                        
+
                                         <StackPanel Grid.Column="1" Margin="18,14,14,14"
                                                     VerticalAlignment="Center" Spacing="10">
 
@@ -451,113 +420,351 @@
                                                        Foreground="{StaticResource White}"
                                                        Text="{Binding Title}"
                                                        TextTrimming="CharacterEllipsis"/>
-                                            
+
                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                
-                                                <Border Classes="chip" Background="#14301A"
-                                                        IsVisible="{Binding HasUnwatchedOnDisk}"
-                                                        ToolTip.Tip="Episodes downloaded and ready to watch">
-                                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                        <Ellipse Width="6" Height="6" Fill="#66BB6A" VerticalAlignment="Center"/>
-                                                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#8ED994"
-                                                                   Text="{Binding UnwatchedOnDiskCount, StringFormat='{}{0} ready'}"/>
-                                                    </StackPanel>
+
+                                                <Border Classes="chip" Background="{StaticResource AccentRed}"
+                                                        IsVisible="{Binding HasNewEpisode}"
+                                                        ToolTip.Tip="A new episode came out since you last opened Aniki">
+                                                    <TextBlock Foreground="White" Text="NEW"/>
                                                 </Border>
-                                                
+
                                                 <Border Classes="chip" Background="#32220A"
                                                         IsVisible="{Binding HasUnseenReleased}"
                                                         ToolTip.Tip="Episodes released that you haven't watched yet">
                                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                                         <Ellipse Width="6" Height="6" Fill="#F0A040" VerticalAlignment="Center"/>
-                                                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#F0B86A"
+                                                        <TextBlock Foreground="#F0B86A"
                                                                    Text="{Binding UnseenReleasedCount, StringFormat='{}{0} unseen aired'}"/>
                                                     </StackPanel>
                                                 </Border>
-                                                
+
                                                 <Border Classes="chip" Background="{StaticResource Background1}"
-                                                        IsVisible="{Binding OnDiskCount, Converter={StaticResource EqualToZeroConverter}}">
-                                                    <TextBlock FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource TextMuted}"
-                                                               Text="No episodes downloaded"/>
+                                                        IsVisible="{Binding IsCaughtUp}">
+                                                    <TextBlock Foreground="{StaticResource TextSecondary}" Text="Caught up"/>
+                                                </Border>
+
+                                                <Border Classes="chip" Background="{StaticResource Background1}"
+                                                        IsVisible="{Binding IsStreamResult}"
+                                                        ToolTip.Tip="Found on the streaming source, not on your list">
+                                                    <TextBlock Foreground="{StaticResource TextSecondary}" Text="Streaming result"/>
                                                 </Border>
                                             </StackPanel>
-                                            
+
                                             <StackPanel Orientation="Horizontal" Spacing="10"
                                                         IsVisible="{Binding Source={x:Static anime:AnimeService.IsLoggedIn}}">
-                                                <ProgressBar Width="200" Height="6"
-                                                             Minimum="0"
-                                                             Maximum="{Binding MaxEpisodes}"
-                                                             Value="{Binding WatchedEpisodes}"
-                                                             Background="{StaticResource Background1}"
-                                                             Foreground="{StaticResource AccentRed}"
-                                                             VerticalAlignment="Center"/>
+                                                <Panel Width="200" VerticalAlignment="Center"
+                                                       ToolTip.Tip="{Binding ProgressTip}">
+                                                    <ProgressBar Height="6"
+                                                                 Minimum="0"
+                                                                 Maximum="{Binding ProgressMaximum}"
+                                                                 Value="{Binding ReleasedEpisodes}"
+                                                                 Background="{StaticResource Background1}"
+                                                                 Foreground="#7A1D2E"/>
+                                                    <ProgressBar Height="6"
+                                                                 Minimum="0"
+                                                                 Maximum="{Binding ProgressMaximum}"
+                                                                 Value="{Binding WatchedEpisodes}"
+                                                                 Background="Transparent"
+                                                                 Foreground="{StaticResource AccentRed}"/>
+                                                </Panel>
                                                 <TextBlock FontSize="11" FontWeight="SemiBold"
                                                            VerticalAlignment="Center"
                                                            Foreground="{StaticResource TextSecondary}"
                                                            Text="{Binding EpisodesProgressText}"/>
                                             </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="10"
+                                                        IsVisible="{Binding StreamStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                <ProgressBar IsIndeterminate="True"
+                                                             IsVisible="{Binding IsStreamBusy}"
+                                                             Width="50" Height="3"
+                                                             VerticalAlignment="Center"
+                                                             Background="Transparent"
+                                                             Foreground="{StaticResource AccentRed}"/>
+                                                <TextBlock FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{StaticResource TextSecondary}"
+                                                           Text="{Binding StreamStatus}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
                                         </StackPanel>
-                                        
+
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
                                                     VerticalAlignment="Center" Margin="0,0,14,0">
-                                            
-                                            <Button IsVisible="{Binding CanDownloadNext}"
-                                                    Classes="success-action"
-                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).DownloadNextEpisodeCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip.Tip="Find torrent for next episode">
+
+                                            <Button Classes="primary card-action"
+                                                    IsVisible="{Binding SelectedChip, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).PlayChipCommand}"
+                                                    CommandParameter="{Binding SelectedChip}"
+                                                    AutomationProperties.Name="{Binding SelectedChip.ActionText}"
+                                                    ToolTip.Tip="Plays the selected episode: the file when it is on disk, online otherwise">
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <Image Source="{SvgImage /Resources/Icons/download_icon.svg}" Width="13" Height="13"/>
-                                                    <TextBlock Text="{Binding NextEpisodeToDownloadText}"
-                                                               FontSize="12" FontWeight="SemiBold" Foreground="#8ED994"/>
+                                                    <Image Source="{SvgImage /Resources/Icons/play_icon.svg}" Width="13" Height="13"
+                                                           IsVisible="{Binding SelectedChip.OnDisk, FallbackValue=False}"/>
+                                                    <Image Source="{SvgImage /Resources/Icons/globe_icon.svg}" Width="13" Height="13"
+                                                           IsVisible="{Binding !SelectedChip.OnDisk, FallbackValue=False}"/>
+                                                    <TextBlock Text="{Binding SelectedChip.ActionText}" Foreground="White"/>
                                                 </StackPanel>
                                             </Button>
-                                            
-                                            <Button Classes="primary"
-                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).OpenAnimeDetailsCommand}"
-                                                    CommandParameter="{Binding MalId}"
-                                                    ToolTip.Tip="Anime details">
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <Image Source="{SvgImage /Resources/Icons/globe_icon.svg}" Width="13" Height="13"/>
-                                                    <TextBlock Text="Details" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
-                                                </StackPanel>
+
+                                            <Button Width="34" Height="34" Padding="0" CornerRadius="8"
+                                                    VerticalAlignment="Center"
+                                                    IsVisible="{Binding HasMoreActions}"
+                                                    AutomationProperties.Name="More actions"
+                                                    ToolTip.Tip="More actions">
+                                                <Button.Flyout>
+                                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                        <MenuItem Header="Stream instead" Tag="stream"
+                                                                  IsVisible="{Binding SelectedChip.OnDisk, FallbackValue=False}"
+                                                                  Click="OnCardMenuClick"/>
+                                                        <MenuItem Header="{Binding SelectedChip.DownloadText}" Tag="download"
+                                                                  IsVisible="{Binding SelectedChip.CanDownload, FallbackValue=False}"
+                                                                  Click="OnCardMenuClick"/>
+                                                        <MenuItem Header="Anime details" Tag="details"
+                                                                  IsVisible="{Binding HasId}"
+                                                                  Click="OnCardMenuClick"/>
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                                <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
+                                                          Width="16" Height="16"
+                                                          Foreground="{StaticResource TextSecondary}"/>
                                             </Button>
                                         </StackPanel>
                                     </Grid>
-                                    
-                                    <Border IsVisible="{Binding HasOnDisk}"
-                                            BorderThickness="0,1,0,0"
-                                            BorderBrush="{StaticResource Border}" DoubleTapped="OnDoubleTapIgnore">
-                                        <StackPanel>
-                                            <Grid ColumnDefinitions="36,*" Margin="0,10,10,0">
-                                                <Button Grid.Column="0"
-                                                        Classes="episodes-expand"
-                                                        Classes.collapsed="{Binding IsCollapsed}"
-                                                        Command="{Binding ToggleExpandedCommand}"
-                                                        IsEnabled="{Binding HasMoreEpisodes}"
-                                                        VerticalAlignment="Center"
-                                                        HorizontalAlignment="Center"
-                                                        ToolTip.Tip="Show all episodes">
-                                                    <PathIcon Data="M7 10l5 5 5-5z"/>
-                                                </Button>
 
-                                                <ContentControl Grid.Column="1"
-                                                                Content="{Binding FirstDisplayedEpisode}"
-                                                                ContentTemplate="{StaticResource DownloadedEpisodeRowTemplate}"/>
+                                    <Border IsVisible="{Binding IsExpanded}"
+                                            BorderThickness="0,1,0,0"
+                                            BorderBrush="{StaticResource Border}"
+                                            Padding="16,12,14,10"
+                                            Cursor="Arrow">
+                                        <StackPanel Spacing="10">
+                                            <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="12">
+                                                <TextBlock Grid.Column="0" Classes="section-label" Text="EPISODES" VerticalAlignment="Center"/>
+                                                <ComboBox Grid.Column="1"
+                                                          Height="30"
+                                                          MinWidth="160"
+                                                          Padding="10,0"
+                                                          FontSize="12"
+                                                          VerticalContentAlignment="Center"
+                                                          ItemsSource="{Binding EpisodeRanges}"
+                                                          SelectedItem="{Binding SelectedRange}"
+                                                          IsVisible="{Binding HasMultipleRanges}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate DataType="models:EpisodeRange">
+                                                            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
                                             </Grid>
 
-                                            <ItemsControl ItemsSource="{Binding AdditionalDisplayedEpisodes}"
-                                                          ItemTemplate="{StaticResource DownloadedEpisodeRowTemplate}"
-                                                          Margin="36,0,10,10"/>
+                                            <ListBox Classes="episodes"
+                                                     ItemsSource="{Binding VisibleChips}"
+                                                     SelectedItem="{Binding SelectedChip}">
+                                                <ListBox.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel/>
+                                                    </ItemsPanelTemplate>
+                                                </ListBox.ItemsPanel>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate DataType="models:EpisodeChip">
+                                                        <Border Classes="ep"
+                                                                Classes.watched="{Binding Watched}"
+                                                                Classes.disk="{Binding OnDisk}"
+                                                                Classes.unaired="{Binding !Aired}"
+                                                                ToolTip.Tip="{Binding Status}">
+                                                            <Border.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Play file" Tag="play"
+                                                                              IsVisible="{Binding OnDisk}"
+                                                                              Click="OnChipMenuClick"/>
+                                                                    <MenuItem Header="Stream" Tag="stream"
+                                                                              Click="OnChipMenuClick"/>
+                                                                    <MenuItem Header="Download" Tag="download"
+                                                                              IsVisible="{Binding CanDownload}"
+                                                                              Click="OnChipMenuClick"/>
+                                                                    <MenuItem Header="Delete file" Tag="delete"
+                                                                              IsVisible="{Binding OnDisk}"
+                                                                              Click="OnChipMenuClick"/>
+                                                                </ContextMenu>
+                                                            </Border.ContextMenu>
+                                                            <TextBlock Text="{Binding Number}"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
                                         </StackPanel>
                                     </Border>
 
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsRepeater ItemsSource="{Binding FilteredAnimeGroups}" Margin="0,8,0,16">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="150" MinItemHeight="268" MaximumRowsOrColumns="8" ItemsStretch="Uniform"
+                                               MinColumnSpacing="16" MinRowSpacing="18" Orientation="Horizontal"/>
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate DataType="models:AnimeGroup">
+                                <Button Classes="tile"
+                                        Classes.open="{Binding IsExpanded}"
+                                        Classes.busy="{Binding IsStreamBusy}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).ToggleExpandedCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding Title}">
+                                    <Grid RowDefinitions="*,Auto,Auto" RowSpacing="8">
+                                        <Border Grid.Row="0" Classes="poster" MinHeight="190">
+                                            <Panel>
+                                                <Image asyncImageLoader:ImageLoader.Source="{Binding ThumbnailUrl}"
+                                                       Stretch="UniformToFill"/>
+
+                                                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                            Margin="8" Spacing="5">
+                                                    <StackPanel Orientation="Horizontal" Spacing="5"
+                                                                IsVisible="{Binding HasNewEpisode}"
+                                                                ToolTip.Tip="A new episode came out since you last opened Aniki">
+                                                        <Border Background="{StaticResource AccentRed}" CornerRadius="8" Padding="10,4">
+                                                            <TextBlock Text="NEW" FontSize="14" FontWeight="Bold" Foreground="White"/>
+                                                        </Border>
+                                                        <Border Background="#E618181C" CornerRadius="8" Padding="9,4">
+                                                            <TextBlock FontSize="14" FontWeight="Bold" Foreground="#F0B86A"
+                                                                       Text="{Binding UnseenReleasedCount, StringFormat='{}+{0}'}"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <Border Classes="chip" Background="#E618181C" HorizontalAlignment="Left"
+                                                            IsVisible="{Binding IsStreamResult}">
+                                                        <TextBlock Foreground="{StaticResource TextSecondary}" Text="Streaming result"/>
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <Border Classes="scrim">
+                                                    <Panel>
+                                                        <StackPanel VerticalAlignment="Center" Spacing="10">
+                                                            <Grid ColumnDefinitions="*,2*,*">
+                                                                <Viewbox Grid.Column="1">
+                                                                    <Panel Width="95">
+                                                                        <TextBlock HorizontalAlignment="Center"
+                                                                                   FontSize="13" FontWeight="SemiBold" Foreground="White"
+                                                                                   Text="{Binding NextUpText}"
+                                                                                   IsVisible="{Binding HasPrimaryAction}"/>
+                                                                        <TextBlock HorizontalAlignment="Center"
+                                                                                   FontSize="13" FontWeight="SemiBold" Foreground="White"
+                                                                                   Text="Caught up"
+                                                                                   IsVisible="{Binding !HasPrimaryAction}"/>
+                                                                    </Panel>
+                                                                </Viewbox>
+                                                            </Grid>
+
+                                                            <Button Classes="primary round" Width="48" Height="48" CornerRadius="24"
+                                                                    HorizontalAlignment="Center"
+                                                                    IsVisible="{Binding IsPlayTargetOnDisk}"
+                                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).PlayNextCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    AutomationProperties.Name="{Binding PlayNextText}"
+                                                                    ToolTip.Tip="Play the downloaded episode">
+                                                                <Image Source="{SvgImage /Resources/Icons/play_icon.svg}" Width="22" Height="22"/>
+                                                            </Button>
+                                                            <Button Classes="tile-icon" Width="48" Height="48" CornerRadius="24"
+                                                                    HorizontalAlignment="Center"
+                                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).DownloadNextEpisodeCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    AutomationProperties.Name="{Binding NextEpisodeToDownloadText}"
+                                                                    ToolTip.Tip="{Binding NextEpisodeToDownloadText}">
+                                                                <Button.IsVisible>
+                                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                        <Binding Path="!IsPlayTargetOnDisk"/>
+                                                                        <Binding Path="CanDownloadNext"/>
+                                                                    </MultiBinding>
+                                                                </Button.IsVisible>
+                                                                <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Width="18" Height="18"/>
+                                                            </Button>
+
+                                                            <Button Classes="tile-icon" Width="48" Height="48" CornerRadius="24"
+                                                                    HorizontalAlignment="Center"
+                                                                    IsVisible="{Binding HasPrimaryAction}"
+                                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).StreamNextCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    AutomationProperties.Name="Stream online"
+                                                                    ToolTip.Tip="Watch online">
+                                                                <Image Source="{SvgImage /Resources/Icons/globe_icon.svg}" Width="20" Height="20"/>
+                                                            </Button>
+
+                                                            <TextBlock Margin="10,0" MaxLines="3"
+                                                                       FontSize="11" Foreground="#DDFFFFFF"
+                                                                       TextAlignment="Center" TextWrapping="Wrap"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Text="{Binding StreamStatus}"
+                                                                       IsVisible="{Binding StreamStatus, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                        </StackPanel>
+
+                                                        <StackPanel Orientation="Horizontal" Spacing="6"
+                                                                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                                    Margin="0,8,8,0">
+                                                            <Button Classes="tile-icon" Width="28" Height="28" CornerRadius="14"
+                                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).ToggleExpandedCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    AutomationProperties.Name="Episodes"
+                                                                    ToolTip.Tip="Episodes">
+                                                                <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
+                                                            </Button>
+                                                            <Button Classes="tile-icon" Width="28" Height="28" CornerRadius="14"
+                                                                    IsVisible="{Binding HasId}"
+                                                                    Command="{Binding $parent[UserControl].((vm:DownloadedViewModel)DataContext).OpenAnimeDetailsCommand}"
+                                                                    CommandParameter="{Binding MalId}"
+                                                                    AutomationProperties.Name="Anime details"
+                                                                    ToolTip.Tip="Anime details">
+                                                                <PathIcon Data="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Panel>
+                                                </Border>
+                                            </Panel>
+                                        </Border>
+
+                                        <TextBlock Grid.Row="1" Text="{Binding Title}"
+                                                   Height="44" LineHeight="22"
+                                                   FontSize="15" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource White}"
+                                                   TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                                              ToolTip.Tip="{Binding ProgressTip}"
+                                              IsVisible="{Binding Source={x:Static anime:AnimeService.IsLoggedIn}}">
+                                            <Panel Grid.Column="0" VerticalAlignment="Center">
+                                                <ProgressBar Height="6" MinWidth="0"
+                                                             Minimum="0"
+                                                             Maximum="{Binding ProgressMaximum}"
+                                                             Value="{Binding ReleasedEpisodes}"
+                                                             Background="{StaticResource Surface2}"
+                                                             Foreground="#7A1D2E"/>
+                                                <ProgressBar Height="6" MinWidth="0"
+                                                             Minimum="0"
+                                                             Maximum="{Binding ProgressMaximum}"
+                                                             Value="{Binding WatchedEpisodes}"
+                                                             Background="Transparent"
+                                                             Foreground="{StaticResource AccentRed}"/>
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding EpisodesProgressShort}"
+                                                           FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextSecondary}"/>
+                                                <TextBlock Text="{Binding UnseenReleasedCount, StringFormat='{}+{0}'}"
+                                                           FontSize="11" FontWeight="Bold"
+                                                           Foreground="#F0B86A"
+                                                           IsVisible="{Binding HasUnseenReleased}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+            </Grid>
 
             <Grid ClipToBounds="True" IsVisible="{Binding IsNoEpisodesViewVisible}">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="20">
@@ -570,6 +777,9 @@
                     <TextBlock HorizontalAlignment="Center" FontSize="18"
                                Foreground="{StaticResource White}"
                                Text="{Binding EpisodesFolderMessage}"/>
+                    <TextBlock HorizontalAlignment="Center" FontSize="13"
+                               Foreground="{StaticResource TextMuted}"
+                               Text="To stream instead, type a title above and press Enter."/>
                 </StackPanel>
             </Grid>
         </Grid>

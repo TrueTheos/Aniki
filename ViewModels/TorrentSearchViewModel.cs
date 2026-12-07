@@ -155,7 +155,6 @@ internal sealed partial class TorrentSearchViewModel : ViewModelBase
             _ = ToastService.Show("Downloading - click to see progress on the Watch page", () =>
             {
                 MainViewModel main = DependencyInjection.Instance.ServiceProvider!.GetRequiredService<MainViewModel>();
-                main.WatchViewModel.SelectedTabIndex = 0;
                 _ = main.ShowWatchPage();
             });
         }

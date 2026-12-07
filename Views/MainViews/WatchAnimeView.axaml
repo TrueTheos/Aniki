@@ -9,16 +9,9 @@
         x:Name="Root"
         Padding="16"
         HorizontalAlignment="Stretch"
-        Margin="30,4,30,0"
+        Margin="30,24,30,0"
         VerticalAlignment="Stretch"
         Background="{StaticResource BackgroundBlack}">
-        <TabControl SelectedIndex="{Binding SelectedTabIndex}">
-            <TabItem Header="Downloaded">
-                <views:DownloadedView DataContext="{Binding DownloadedViewModel}"/>
-            </TabItem>
-            <TabItem Header="Online">
-                <views:OnlineView DataContext="{Binding OnlineViewModel}"/>
-            </TabItem>
-        </TabControl>
+        <views:DownloadedView DataContext="{Binding DownloadedViewModel}"/>
     </Border>
 </UserControl>

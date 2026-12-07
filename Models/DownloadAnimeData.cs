@@ -5,31 +5,44 @@ namespace Aniki.Models;
 
 internal sealed partial class AnimeGroup : ObservableObject
 {
+    private const int RANGE_SIZE = 50;
+
     public string Title { get; }
     public string? ThumbnailUrl { get; }
     public ObservableCollection<DownloadedEpisode> Episodes { get; }
     public int MaxEpisodes { get; }
     [ObservableProperty] public partial int WatchedEpisodes { get; set; }
     public int MalId { get; }
+    public bool HasId => MalId > 0;
     private readonly IAnimeService _animeService;
 
-    public string EpisodesProgressText => $"{WatchedEpisodes} / {(MaxEpisodes == 0 ? "?" : $"{MaxEpisodes}")} watched";
+    public bool IsStreamResult { get; init; }
+    public string? StreamUrl { get; set; }
+    [ObservableProperty] public partial string? StreamStatus { get; set; }
+    [ObservableProperty] public partial bool IsStreamBusy { get; set; }
+
+    public string EpisodesProgressShort => $"{WatchedEpisodes} / {(MaxEpisodes == 0 ? "?" : $"{MaxEpisodes}")}";
+    public string EpisodesProgressText => $"{EpisodesProgressShort} watched";
+
+    public int ProgressMaximum => MaxEpisodes > 0 ? MaxEpisodes : Math.Max(ReleasedEpisodes, WatchedEpisodes) + 1;
 
     public int OnDiskCount => Episodes.Count;
     public bool HasOnDisk => Episodes.Count > 0;
-    public int UnwatchedOnDiskCount => Episodes.Count(ep => !ep.Watched);
-    public bool HasUnwatchedOnDisk => UnwatchedOnDiskCount > 0;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDownloadNext))]
-    [NotifyPropertyChangedFor(nameof(UnseenReleasedCount))]
-    [NotifyPropertyChangedFor(nameof(HasUnseenReleased))]
-    public partial int ReleasedEpisodes { get; set; }
+    [ObservableProperty] public partial int ReleasedEpisodes { get; set; }
 
     [ObservableProperty] public partial bool IsAiring { get; set; }
 
     public int UnseenReleasedCount => Math.Max(0, ReleasedEpisodes - WatchedEpisodes);
     public bool HasUnseenReleased => UnseenReleasedCount > 0;
+
+    [ObservableProperty] public partial bool IsNewSinceLastOpen { get; set; }
+
+    public bool HasNewEpisode => IsNewSinceLastOpen && HasUnseenReleased;
+
+    public string ProgressTip => HasUnseenReleased
+        ? $"{EpisodesProgressText} · {UnseenReleasedCount} aired and not watched yet"
+        : EpisodesProgressText;
 
     public int? NextEpisodeToDownload
     {
@@ -43,70 +56,47 @@ internal sealed partial class AnimeGroup : ObservableObject
     }
 
     public bool CanDownloadNext =>
+        HasId &&
         NextEpisodeToDownload.HasValue &&
         ReleasedEpisodes > 0 &&
         NextEpisodeToDownload.Value <= ReleasedEpisodes;
 
     public string NextEpisodeToDownloadText => NextEpisodeToDownload.HasValue ? $"Download Ep {NextEpisodeToDownload}" : "";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FirstDisplayedEpisode))]
-    [NotifyPropertyChangedFor(nameof(AdditionalDisplayedEpisodes))]
-    [NotifyPropertyChangedFor(nameof(IsCollapsed))]
-    private bool _isExpanded;
-
-    public bool HasMoreEpisodes => Episodes.Count > 1;
-    public bool IsCollapsed => !IsExpanded;
-
-    public DownloadedEpisode? FirstDisplayedEpisode
+    public int? NextEpisode
     {
         get
         {
-            if (!HasOnDisk)
-                return null;
-
-            if (IsExpanded)
-                return Episodes.FirstOrDefault();
-
-            return PreviewEpisode;
+            int next = WatchedEpisodes + 1;
+            if (MaxEpisodes > 0 && next > MaxEpisodes) return null;
+            if (ReleasedEpisodes > 0 && next > ReleasedEpisodes) return null;
+            return next;
         }
     }
 
-    public IEnumerable<DownloadedEpisode> AdditionalDisplayedEpisodes =>
-        IsExpanded && Episodes.Count > 1 ? Episodes.Skip(1) : [];
+    public bool IsCaughtUp => NextEpisode == null;
 
-    public DownloadedEpisode? PreviewEpisode
-    {
-        get
-        {
-            if (Episodes.Count == 0)
-                return null;
+    public DownloadedEpisode? PlayTarget =>
+        Episodes.FirstOrDefault(ep => ep.EpisodeNumber == NextEpisode)
+        ?? (AnimeService.IsLoggedIn ? null : Episodes.FirstOrDefault());
 
-            int nextEpisode = WatchedEpisodes + 1;
-            DownloadedEpisode? exactNext = Episodes
-                .Where(ep => ep.EpisodeNumber == nextEpisode)
-                .OrderBy(ep => ep.Season)
-                .ThenBy(ep => ep.EpisodeNumber)
-                .FirstOrDefault();
+    public bool IsPlayTargetOnDisk => PlayTarget != null;
+    public bool HasPrimaryAction => PlayTarget != null || NextEpisode != null;
+    public string PlayNextText => PlayTarget is { } ep ? $"Play Ep {ep.EpisodeNumber}" : $"Stream Ep {NextEpisode}";
+    public string NextUpText => $"Episode {PlayTarget?.EpisodeNumber ?? NextEpisode}";
+    public bool HasMoreActions => HasId || SelectedChip?.OnDisk == true;
 
-            if (exactNext != null)
-                return exactNext;
+    [ObservableProperty] private bool _isExpanded;
 
-            DownloadedEpisode? firstUnwatched = Episodes
-                .Where(ep => !ep.Watched)
-                .OrderBy(ep => ep.Season)
-                .ThenBy(ep => ep.EpisodeNumber)
-                .FirstOrDefault();
+    public IReadOnlyList<EpisodeRange> EpisodeRanges { get; private set; } = [];
+    public bool HasMultipleRanges => EpisodeRanges.Count > 1;
+    public IReadOnlyList<EpisodeChip> VisibleChips { get; private set; } = [];
+    [ObservableProperty] public partial EpisodeRange? SelectedRange { get; set; }
 
-            if (firstUnwatched != null)
-                return firstUnwatched;
+    [ObservableProperty] public partial EpisodeChip? SelectedChip { get; set; }
+    private int? _selectedNumber;
 
-            return Episodes
-                .OrderByDescending(ep => ep.Season)
-                .ThenByDescending(ep => ep.EpisodeNumber)
-                .First();
-        }
-    }
+    private bool _rebuildingChips;
 
     public AnimeGroup(string title, string? thumbnailUrl, ObservableCollection<DownloadedEpisode> episodes,
         int maxEp, int watchedEp, int malId, IAnimeService animeService)
@@ -116,16 +106,20 @@ internal sealed partial class AnimeGroup : ObservableObject
         Episodes = episodes;
         Episodes.CollectionChanged += (_, _) => OnEpisodesCollectionChanged();
         MaxEpisodes = maxEp;
-        WatchedEpisodes = watchedEp;
         MalId = malId;
         _animeService = animeService;
+        WatchedEpisodes = watchedEp;
 
-        animeService.SubscribeToFieldChange(MalId, OnEpisodesCompletedCollectionChanged, AnimeField.MyListStatus);
+        if (HasId)
+            animeService.SubscribeToFieldChange(MalId, OnEpisodesCompletedCollectionChanged, AnimeField.MyListStatus);
         UpdateEpisodes();
     }
 
-    public void Unsubscribe() =>
-        _animeService.UnsubscribeFromFieldChange(MalId, OnEpisodesCompletedCollectionChanged, AnimeField.MyListStatus);
+    public void Unsubscribe()
+    {
+        if (HasId)
+            _animeService.UnsubscribeFromFieldChange(MalId, OnEpisodesCompletedCollectionChanged, AnimeField.MyListStatus);
+    }
 
     private void OnEpisodesCollectionChanged()
     {
@@ -143,36 +137,125 @@ internal sealed partial class AnimeGroup : ObservableObject
     {
         OnPropertyChanged(nameof(OnDiskCount));
         OnPropertyChanged(nameof(HasOnDisk));
-        OnPropertyChanged(nameof(UnwatchedOnDiskCount));
-        OnPropertyChanged(nameof(HasUnwatchedOnDisk));
         OnPropertyChanged(nameof(NextEpisodeToDownload));
         OnPropertyChanged(nameof(CanDownloadNext));
         OnPropertyChanged(nameof(NextEpisodeToDownloadText));
+        OnPropertyChanged(nameof(HasNewEpisode));
         OnPropertyChanged(nameof(UnseenReleasedCount));
         OnPropertyChanged(nameof(HasUnseenReleased));
-        OnPropertyChanged(nameof(HasMoreEpisodes));
-        OnPropertyChanged(nameof(IsCollapsed));
-        OnPropertyChanged(nameof(FirstDisplayedEpisode));
-        OnPropertyChanged(nameof(AdditionalDisplayedEpisodes));
-        OnPropertyChanged(nameof(PreviewEpisode));
+        OnPropertyChanged(nameof(ProgressTip));
+        OnPropertyChanged(nameof(NextEpisode));
+        OnPropertyChanged(nameof(IsCaughtUp));
+        OnPropertyChanged(nameof(PlayTarget));
+        OnPropertyChanged(nameof(IsPlayTargetOnDisk));
+        OnPropertyChanged(nameof(HasPrimaryAction));
+        OnPropertyChanged(nameof(PlayNextText));
+        OnPropertyChanged(nameof(HasMoreActions));
+        OnPropertyChanged(nameof(NextUpText));
+        OnPropertyChanged(nameof(ProgressMaximum));
+        RebuildChips();
     }
 
-    [RelayCommand]
-    private void ToggleExpanded()
+    partial void OnWatchedEpisodesChanged(int value)
     {
-        if (!HasMoreEpisodes)
-            return;
-
-        IsExpanded = !IsExpanded;
-    }
-
-    private void OnEpisodesCompletedCollectionChanged(AnimeDetails e)
-    {
-        WatchedEpisodes = e.UserStatus?.EpisodesWatched ?? 0;
+        _selectedNumber = null;
         UpdateEpisodes();
         NotifyComputedProperties();
         OnPropertyChanged(nameof(EpisodesProgressText));
+        OnPropertyChanged(nameof(EpisodesProgressShort));
     }
+
+    partial void OnReleasedEpisodesChanged(int value) => NotifyComputedProperties();
+    partial void OnIsNewSinceLastOpenChanged(bool value) => OnPropertyChanged(nameof(HasNewEpisode));
+    partial void OnIsExpandedChanged(bool value) => RebuildChips();
+    partial void OnSelectedRangeChanged(EpisodeRange? value) => RebuildChips();
+
+    partial void OnSelectedChipChanged(EpisodeChip? value)
+    {
+        if (value != null) _selectedNumber = value.Number;
+        OnPropertyChanged(nameof(HasMoreActions));
+    }
+
+    private void RebuildChips()
+    {
+        if (_rebuildingChips) return;
+        if (!IsExpanded)
+        {
+            _selectedNumber = null;
+            if (VisibleChips.Count == 0) return;
+            VisibleChips = [];
+            OnPropertyChanged(nameof(VisibleChips));
+            return;
+        }
+
+        _rebuildingChips = true;
+        try
+        {
+            int count = MaxEpisodes > 0 ? MaxEpisodes : Math.Max(ReleasedEpisodes, WatchedEpisodes + 1);
+            List<int> numbers = Enumerable.Range(1, count).Union(Episodes.Select(ep => ep.EpisodeNumber)).Order().ToList();
+            List<EpisodeRange> ranges = numbers.Chunk(RANGE_SIZE).Select(c => new EpisodeRange(c[0], c[^1])).ToList();
+            int target = _selectedNumber ?? NextEpisode ?? numbers[0];
+
+            if (!ranges.SequenceEqual(EpisodeRanges))
+            {
+                EpisodeRanges = ranges;
+                OnPropertyChanged(nameof(EpisodeRanges));
+                OnPropertyChanged(nameof(HasMultipleRanges));
+            }
+
+            EpisodeRange range = SelectedRange is { } current && ranges.Contains(current)
+                ? current
+                : ranges.FirstOrDefault(r => r.Start <= target && target <= r.End) ?? ranges[0];
+            SelectedRange = range;
+
+            VisibleChips = numbers
+                .Where(n => n >= range.Start && n <= range.End)
+                .Select(n => new EpisodeChip(this, n, Episodes.FirstOrDefault(ep => ep.EpisodeNumber == n),
+                    n <= WatchedEpisodes, ReleasedEpisodes == 0 || n <= ReleasedEpisodes))
+                .ToList();
+            OnPropertyChanged(nameof(VisibleChips));
+            SelectedChip = VisibleChips.FirstOrDefault(c => c.Number == target) ?? VisibleChips[0];
+        }
+        finally
+        {
+            _rebuildingChips = false;
+        }
+    }
+
+    private void OnEpisodesCompletedCollectionChanged(AnimeDetails e) =>
+        WatchedEpisodes = e.UserStatus?.EpisodesWatched ?? 0;
+}
+
+internal sealed record EpisodeRange(int Start, int End)
+{
+    public string Label => Start == End ? $"Episode {Start}" : $"Episodes {Start}-{End}";
+}
+
+internal sealed class EpisodeChip(AnimeGroup group, int number, DownloadedEpisode? file, bool watched, bool aired)
+{
+    public AnimeGroup Group { get; } = group;
+    public int Number { get; } = number;
+    public DownloadedEpisode? File { get; } = file;
+    public bool Watched { get; } = watched;
+    public bool Aired { get; } = aired;
+
+    public bool OnDisk => File != null;
+    public bool CanDownload => File == null && Group.HasId;
+    public string Title => $"Episode {Number}";
+    public string Status => OnDisk ? "Downloaded" : Aired ? "Not downloaded" : "Not aired yet";
+    public string ActionText => OnDisk ? $"Play Ep {Number}" : $"Stream Ep {Number}";
+    public string DownloadText => $"Download Ep {Number}";
+
+    public override string ToString() => Title;
+}
+
+internal sealed partial class WatchFilter(string label, Func<AnimeGroup, bool> matches) : ObservableObject
+{
+    public string Label { get; } = label;
+    public Func<AnimeGroup, bool> Matches { get; } = matches;
+    [ObservableProperty] public partial int Count { get; set; }
+
+    public override string ToString() => Label;
 }
 
 internal sealed partial class DownloadedEpisode : ObservableObject

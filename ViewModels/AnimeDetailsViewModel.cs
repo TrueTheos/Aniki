@@ -389,9 +389,9 @@ internal sealed partial class AnimeDetailsViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void GoToWatchPage()
+    private async Task GoToWatchPage()
     {
-        if(Details?.Title == null) return;
+        if (Details is not { Title: { } title, Id: var id }) return;
         
         MainViewModel mainViewModel = DependencyInjection.Instance.ServiceProvider!.GetRequiredService<MainViewModel>();
         if (IsManga)
@@ -399,8 +399,8 @@ internal sealed partial class AnimeDetailsViewModel : ViewModelBase, IDisposable
             _ = mainViewModel.OpenInReader(Details);
             return;
         }
-        WatchAnimeViewModel.GoToAnimeInOnlineView(Details.Id, Details.Title);
-        _ = mainViewModel.ShowWatchPage();
+        await mainViewModel.ShowWatchPage().ConfigureAwait(true);
+        await WatchAnimeViewModel.DownloadedViewModel.GoToAnime(id, title).ConfigureAwait(true);
     }
 
     public void Dispose()

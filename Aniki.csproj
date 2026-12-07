@@ -72,10 +72,6 @@
       <DependentUpon>ConfirmEpisodeWindow.axaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Update="Views\SubViews\OnlineView.axaml.cs">
-      <DependentUpon>OnlineView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Update="Views\Components\ReadView.axaml.cs">
       <DependentUpon>ReadView.axaml</DependentUpon>
       <SubType>Code</SubType>
