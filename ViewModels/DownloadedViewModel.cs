@@ -2,9 +2,12 @@ using Aniki.Services.Save;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using Aniki.Services.Anime;
 using Aniki.Services.Anime.Providers;
 using Aniki.Services.Auth;
+using Aniki.Services.Cache;
 using Aniki.Services.Interfaces;
 using Aniki.Services.Parser;
 using Aniki.Views;
@@ -52,6 +55,15 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     private readonly AnilistService _anilistService;
     private readonly ITorrentDownloadService _torrentDownloads;
     private readonly IAniDbScraperService _scraper;
+
+    private static readonly AnimeField[] EpisodeFields =
+        [AnimeField.Title, AnimeField.Episodes, AnimeField.MyListStatus, AnimeField.MainPicture, AnimeField.Id];
+
+    private readonly GenericCacheService<string, ResolvedEpisode, ResolvedEpisode.Field> _episodeCache = new(null, new CacheOptions
+    {
+        DefaultTimeToLive = TimeSpan.FromDays(30),
+        DiskCachePath     = Path.Combine(SaveService.CachePath, "Episodes")
+    });
 
     public ObservableCollection<TorrentDownload> ActiveDownloads => _torrentDownloads.Downloads;
 
@@ -115,6 +127,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
         _videoPlayerService    = videoPlayerService;
         _anilistService        = anilistService;
         _torrentDownloads      = torrentDownloads;
+        _saveService.RegisterCache(_episodeCache);
         
         IsEpisodesViewVisible   = false;
         IsNoEpisodesViewVisible = true;
@@ -246,6 +259,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
             if (!Directory.Exists(episodesFolder))
                 return;
 
+            await _episodeCache.Loaded.ConfigureAwait(true);
             var looseFiles = Directory.GetFiles(episodesFolder, "*.*", SearchOption.TopDirectoryOnly).Where(IsVideoFile).ToList();
             var animeFolders = CollectAnimeFolders(episodesFolder);
             
@@ -289,7 +303,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
                     }
                     finally
                     {
-                        int current = Interlocked.Increment(ref processed);
+                        int current = Interlocked.Add(ref processed, folder.Files.Count);
                         _ = Dispatcher.UIThread.InvokeAsync(() =>
                         {
                             ProcessingProgress = $"Scanning episodes: {current}/{total}";
@@ -321,23 +335,43 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
 
     private async Task ProcessLooseFileAsync(string filePath)
     {
+        if (CachedLocation(filePath) is { } cached)
+        {
+            await AddEpisodeAsync(filePath, cached, store: false).ConfigureAwait(true);
+            return;
+        }
+
         string fileName = Path.GetFileName(filePath);
         ParseResult parsed = await _animeNameParser.ParseFile(fileName).ConfigureAwait(true);
         if (parsed.AnimeId is not { } animeId) return;
 
-        AnimeDetails? details = await _animeService.GetFieldsAsync(animeId,
-            fields: [AnimeField.Title, AnimeField.Episodes, AnimeField.MyListStatus, AnimeField.MainPicture, AnimeField.Id]).ConfigureAwait(true);
+        AnimeDetails? details = await _animeService.GetFieldsAsync(animeId, fields: EpisodeFields).ConfigureAwait(true);
         if (details == null) return;
 
         int episodeNumber = parsed.EpisodeNumber ?? (details.NumEpisodes is > 1 ? 0 : 1);
-        DownloadedEpisode episode = new(
-            filePath,
-            episodeNumber,
-            details.Title!,
-            animeId,
-            parsed.Season);
+        await AddEpisodeAsync(filePath, new EpisodeLocation(animeId, episodeNumber, parsed.Season), store: true).ConfigureAwait(true);
+    }
+
+    private async Task AddEpisodeAsync(string filePath, EpisodeLocation location, bool store)
+    {
+        AnimeDetails? details = await _animeService.GetFieldsAsync(location.AnimeId, fields: EpisodeFields).ConfigureAwait(true);
+        if (details == null) return;
+
+        if (store)
+            _episodeCache.Update(EpisodeCacheKey(filePath), new ResolvedEpisode { Location = location }, ResolvedEpisode.Field.Location);
+
+        DownloadedEpisode episode = new(filePath, location.Episode, details.Title!, location.AnimeId, location.Season);
         await Dispatcher.UIThread.InvokeAsync(() => AddEpisodeToGroup(episode, details));
     }
+
+    private EpisodeLocation? CachedLocation(string filePath) =>
+        _episodeCache.GetOrCreateEntry(EpisodeCacheKey(filePath)) is var entry &&
+        entry.GetMissingFields([ResolvedEpisode.Field.Location]).Length == 0
+            ? entry.Data.Location
+            : null;
+
+    private static string EpisodeCacheKey(string filePath) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{AnimeService.CurrentProviderType}|{Path.GetFullPath(filePath)}")))[..32];
 
     private async Task ProcessFileAsync(string filePath)
     {
@@ -399,13 +433,20 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
 
     private async Task ProcessAnimeFolderAsync(string episodesFolder, string folderName, List<string> filePaths)
     {
-        FolderParseResult folder = await _animeNameParser.ParseFolder(folderName).ConfigureAwait(true);
+        FolderParseResult? folder = null;
         string folderPath = Path.Combine(episodesFolder, folderName);
 
         foreach (string filePath in filePaths)
         {
             try
             {
+                if (CachedLocation(filePath) is { } cached)
+                {
+                    await AddEpisodeAsync(filePath, cached, store: false).ConfigureAwait(true);
+                    continue;
+                }
+
+                folder ??= await _animeNameParser.ParseFolder(folderName).ConfigureAwait(true);
                 string fileName = Path.GetFileName(filePath);
                 ParseResult parsed = await _animeNameParser.ParseFile(fileName).ConfigureAwait(true);
 
@@ -427,13 +468,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
                 if (animeId is not { } id || episodeNumber is not { } episodeNum)
                     continue;
 
-                AnimeDetails? details = await _animeService.GetFieldsAsync(id,
-                    fields: [AnimeField.Title, AnimeField.Episodes, AnimeField.MyListStatus, AnimeField.MainPicture, AnimeField.Id]).ConfigureAwait(true);
-                if (details == null)
-                    continue;
-
-                DownloadedEpisode episode = new(filePath, episodeNum, details.Title!, id, season);
-                await Dispatcher.UIThread.InvokeAsync(() => AddEpisodeToGroup(episode, details));
+                await AddEpisodeAsync(filePath, new EpisodeLocation(id, episodeNum, season), store: true).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
@@ -679,8 +714,7 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     }
 
     private void InsertGroupAlphabetically(AnimeGroup newGroup)
-    {
-        int insertIndex = AnimeGroups.Count;
+    {        int insertIndex = AnimeGroups.Count;
         for (int i = 0; i < AnimeGroups.Count; i++)
         {
             if (string.Compare(newGroup.Title, AnimeGroups[i].Title, StringComparison.OrdinalIgnoreCase) < 0)
@@ -950,5 +984,15 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
         _debounceTimer?.Dispose();
         _loadLock.Dispose();
         _metadataLock.Dispose();
+        _episodeCache.Dispose();
     }
+}
+
+internal sealed record EpisodeLocation(int AnimeId, int Episode, int Season);
+
+internal sealed class ResolvedEpisode
+{
+    internal enum Field { Location }
+
+    [CacheField(Field.Location)] public EpisodeLocation? Location { get; set; }
 }

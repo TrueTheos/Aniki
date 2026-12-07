@@ -33,6 +33,9 @@ internal sealed class GenericCacheService<TKey, TEntity, TFieldEnum> : ICacheSer
     private readonly Lock _dirtyKeysLock = new();
     
     private readonly HashSet<TFieldEnum> _memoryOnlyFields = [];
+    private readonly ConcurrentDictionary<TKey, SemaphoreSlim> _fetchLocks = new();
+
+    public Task Loaded { get; } = Task.CompletedTask;
     
     private sealed class StoredCacheEntry
     {
@@ -55,7 +58,7 @@ internal sealed class GenericCacheService<TKey, TEntity, TFieldEnum> : ICacheSer
         if (!_options.EnableDiskCache) return;
         
         EnsureCacheDirectory();
-        _ = LoadFromDiskAsync();
+        Loaded = LoadFromDiskAsync();
             
         _diskSyncTimer = new Timer(async void (_) =>
         {
@@ -388,15 +391,26 @@ internal sealed class GenericCacheService<TKey, TEntity, TFieldEnum> : ICacheSer
     {
         var entry = GetOrCreateEntry(id);
 
-        var missing = forceFetch ? fields : entry.GetMissingFields(fields);
+        if (_fetchHandler == null || (!forceFetch && entry.GetMissingFields(fields).Length == 0))
+            return entry.Data;
 
-        if (missing.Length > 0 && _fetchHandler != null)
+        SemaphoreSlim fetchLock = _fetchLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+        await fetchLock.WaitAsync().ConfigureAwait(false);
+        try
         {
-            TEntity? fetchedData = await _fetchHandler(id, missing).ConfigureAwait(false);
-            if (fetchedData != null)
+            var missing = forceFetch ? fields : entry.GetMissingFields(fields);
+            if (missing.Length > 0)
             {
-                Update(id, fetchedData, missing);
+                TEntity? fetchedData = await _fetchHandler(id, missing).ConfigureAwait(false);
+                if (fetchedData != null)
+                {
+                    Update(id, fetchedData, missing);
+                }
             }
+        }
+        finally
+        {
+            fetchLock.Release();
         }
 
         return entry.Data;

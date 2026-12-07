@@ -14,6 +14,7 @@ Aniki is a cross-platform desktop application built with Avalonia UI and .NET fo
 
 ![UI Preview](https://i.imgur.com/LwbPosb.png)
 ![UI Preview](https://i.imgur.com/Xdv1ckr.png)
+![Watch page](docs/screenshots/watch-episodes.jpg)
 ![Manga main page](docs/screenshots/manga-browse.jpg)
 ![Explore manga by genre](docs/screenshots/manga-explore.jpg)
 ![Manga reader](docs/screenshots/manga-reader.jpg)
