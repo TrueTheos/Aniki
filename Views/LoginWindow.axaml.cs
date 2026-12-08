@@ -42,6 +42,8 @@ internal sealed partial class LoginWindow : Window
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         _viewModel.NavigateToMainRequested -= OnNavigateToMainRequested;
+        if (!e.IsProgrammatic && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.TryShutdown();
     }
 
     private void InitializeComponent()
@@ -61,6 +63,8 @@ internal sealed partial class LoginWindow : Window
         if (_startMinimized)
         {
             mainWindow.WindowState = WindowState.Minimized;
+            mainWindow.ShowInTaskbar = false;
+            mainWindow.Loaded += (_, _) => mainWindow.Hide();
         }
 
         if (Application.Current!.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

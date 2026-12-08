@@ -4,9 +4,6 @@ using Aniki.Services.Interfaces;
 using Aniki.Services.Save;
 using CommunityToolkit.Mvvm.Messaging;
 #if WINDOWS
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Microsoft.Toolkit.Uwp.Notifications;
 #endif
@@ -113,13 +110,7 @@ internal sealed class EpisodeNotifier(IAnimeService animeService, ICalendarServi
 
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
-            {
-                window.Show();
-                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-                window.Activate();
-            }
-
+            App.ShowMainWindow();
             await DependencyInjection.Instance.ServiceProvider!.GetRequiredService<MainViewModel>().GoToAnime(id).ConfigureAwait(true);
         });
     }

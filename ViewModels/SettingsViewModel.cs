@@ -115,9 +115,15 @@ internal sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
+#if DEBUG
+    private const bool IsDevBuild = true;
+#else
+    private const bool IsDevBuild = false;
+#endif
+
     private static void ChangeAutoStart(bool newValue)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows() || IsDevBuild) return;
 
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
         if (newValue)

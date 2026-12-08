@@ -32,7 +32,13 @@ internal sealed partial class MainWindow : Window
         DataContext = _viewModel;
 
         Loaded += MainWindow_Loaded;
-        
+        Closing += (_, e) =>
+        {
+            if (e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            e.Cancel = true;
+            Hide();
+        };
+
         string? version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? null;
         if (version != null)
         {

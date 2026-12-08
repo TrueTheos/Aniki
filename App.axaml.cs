@@ -50,7 +50,8 @@ internal sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownRequested += OnShutdownRequested;
-            
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
             desktop.MainWindow = new LoginWindow();
 
             await CheckForUpdates().ConfigureAwait(true);
@@ -108,6 +109,20 @@ internal sealed class App : Application
         }
     }
     
+    public static void ShowMainWindow()
+    {
+        if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window }) return;
+        window.ShowInTaskbar = true;
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Maximized;
+        window.Activate();
+    }
+
+    private void TrayIcon_OnClicked(object? sender, EventArgs e) => ShowMainWindow();
+
+    private void TrayQuit_OnClick(object? sender, EventArgs e) =>
+        (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
+
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Console.WriteLine(e.Exception);
