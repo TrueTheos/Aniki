@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -34,7 +35,8 @@ internal sealed partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closing += (_, e) =>
         {
-            if (e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            if (e.CloseReason != WindowCloseReason.WindowClosing
+                || Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: var main } || main != this) return;
             e.Cancel = true;
             Hide();
         };

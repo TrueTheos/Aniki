@@ -42,7 +42,8 @@ internal sealed partial class LoginWindow : Window
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         _viewModel.NavigateToMainRequested -= OnNavigateToMainRequested;
-        if (!e.IsProgrammatic && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (e.CloseReason == WindowCloseReason.WindowClosing
+            && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow == this)
             desktop.TryShutdown();
     }
 
