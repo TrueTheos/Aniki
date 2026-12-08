@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Aniki.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if (git ls-remote --tags origin "refs/tags/$version") { throw "Release $version already exists; bump <Version> in Aniki.csproj first." }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Write MAL client ID
+        shell: pwsh
+        env:
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+        run: |
+          if (-not $env:MAL_CLIENT_ID) { throw "Add the MAL_CLIENT_ID repository secret." }
+          [IO.File]::WriteAllText("Resources/CLIENTID.txt", $env:MAL_CLIENT_ID)
+
+      - name: Publish
+        run: dotnet publish Aniki.csproj -c Release -r win-x64 --self-contained -o publish
+
+      - name: Pack and upload
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet tool install -g vpk --version 1.2.0
+          $repo = "https://github.com/${{ github.repository }}"
+          vpk download github --repoUrl $repo --token $env:GH_TOKEN --outputDir Releases
+          vpk pack --packId Aniki --packVersion $env:VERSION --packDir publish --mainExe Aniki.exe --icon icon.ico --packTitle Aniki --packAuthors TrueTheos --outputDir Releases
+          vpk upload github --repoUrl $repo --token $env:GH_TOKEN --publish --tag $env:VERSION --releaseName $env:VERSION --targetCommitish ${{ github.sha }} --outputDir Releases
