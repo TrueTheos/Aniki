@@ -48,7 +48,7 @@ internal sealed partial class AnimeGroup : ObservableObject
     {
         get
         {
-            int highestOnDisk = Episodes.Any() ? Episodes.Max(ep => ep.EpisodeNumber) : 0;
+            int highestOnDisk = Episodes.Count > 0 ? Episodes.Max(ep => ep.EpisodeNumber) : 0;
             int nextEp = Math.Max(WatchedEpisodes, highestOnDisk) + 1;
             if (MaxEpisodes > 0 && nextEp > MaxEpisodes) return null;
             return nextEp;
