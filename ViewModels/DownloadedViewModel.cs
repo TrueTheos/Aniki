@@ -148,11 +148,9 @@ internal sealed partial class DownloadedViewModel : ViewModelBase, IDisposable
     public override async Task Enter()
     {
         SearchText = "";
-        if (!_loadTask.IsCompleted)
-            await _loadTask.ConfigureAwait(true);
-        else
-            await LoadUserLibraryData().ConfigureAwait(true);
-        ApplyFiltersAndSort();
+        if (_loadTask.IsCompleted)
+            _loadTask = RefreshAsync();
+        await _loadTask.ConfigureAwait(true);
     }
 
     partial void OnSearchTextChanged(string value)
