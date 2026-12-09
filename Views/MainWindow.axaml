@@ -351,6 +351,20 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </StackPanel>
+                    <Button Margin="8,0,4,10"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="0,8"
+                            CornerRadius="8"
+                            Background="{StaticResource AccentRed}"
+                            Foreground="White"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"
+                            Content="New update ready! Restart"
+                            ToolTip.Tip="Restarts Aniki to install the update"
+                            IsVisible="{Binding IsUpdateReady, Source={x:Static misc:AppUpdater.Instance}}"
+                            Command="{Binding RestartToUpdateCommand, Source={x:Static misc:AppUpdater.Instance}}" />
                     <Border Height="1" Background="{StaticResource Border}" Margin="12,0,4,10" />
                     <Button Name="SettingsPageButton"
                             Classes="MenuButton"

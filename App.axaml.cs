@@ -7,8 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Velopack;
-using Velopack.Sources;
+using Aniki.Misc;
 
 namespace Aniki;
 
@@ -54,7 +53,7 @@ internal sealed class App : Application
 
             desktop.MainWindow = new LoginWindow();
 
-            await CheckForUpdates().ConfigureAwait(true);
+            _ = AppUpdater.Instance.DownloadAsync();
         }
         
         DependencyInjection.Instance.ServiceProvider!.GetService<ITokenService>()?.Init();
@@ -64,33 +63,6 @@ internal sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task CheckForUpdates()
-    {
-        try
-        {
-            UpdateManager mgr = new(new GithubSource("https://github.com/TrueTheos/Aniki", null, false));
-
-            if (!mgr.IsInstalled)
-                return;
-
-            UpdateInfo? update = await mgr.CheckForUpdatesAsync().ConfigureAwait(true);
-            if (update == null)
-                return;
-
-            var target = update.TargetFullRelease.Version;
-            if (mgr.CurrentVersion is { } current && target <= current)
-                return;
-
-            await mgr.DownloadUpdatesAsync(update).ConfigureAwait(true);
-
-            mgr.ApplyUpdatesAndRestart(update.TargetFullRelease);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Update check failed: {ex.Message}");
-        }
-    }
-    
     private async void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         e.Cancel = true;
@@ -101,6 +73,7 @@ internal sealed class App : Application
 
             if (sender is not IClassicDesktopStyleApplicationLifetime lifetime) return;
             lifetime.ShutdownRequested -= OnShutdownRequested;
+            AppUpdater.ApplyPendingOnExit();
             lifetime.Shutdown();
         }
         catch

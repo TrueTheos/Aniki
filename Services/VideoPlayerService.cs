@@ -372,8 +372,9 @@ internal sealed class VideoPlayerService : IVideoPlayerService
             {
                 return Process.Start(new ProcessStartInfo
                 {
-                    FileName        = url,
-                    UseShellExecute = true
+                    FileName         = url,
+                    UseShellExecute  = true,
+                    WorkingDirectory = Path.GetTempPath()
                 });
             }
 
@@ -424,7 +425,8 @@ internal sealed class VideoPlayerService : IVideoPlayerService
             return Process.Start(new ProcessStartInfo(playerPath, arguments)
             {
                 UseShellExecute = false,
-                CreateNoWindow = true
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetTempPath()
             });
         }
         catch (Exception ex)
